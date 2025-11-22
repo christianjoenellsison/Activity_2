@@ -1,0 +1,305 @@
+<html>
+<head>
+<title>Guess the Number</title>
+<style>
+:root{
+  --bg1:#000000;
+  --bg2:#050505;
+  --card:#111111;
+  --accent:#7c3aed;
+  --muted:#9ca3af;
+  --success:#22c55e;
+  --danger:#ef4444;
+  font-family: Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+
+body{
+  margin:0;
+  background:linear-gradient(130deg,#000000,#050505,#0a001a,#001a2b,#1a003c);
+  background-size:400% 400%;
+  animation:neonGlow 12s ease-in-out infinite;
+  color:#e5e5e5;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+}
+
+@keyframes neonGlow{
+  0%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0% 50%}
+}
+
+.card{
+  width:100%;
+  max-width:520px;
+  background:rgba(17,17,17,0.92);
+  border-radius:14px;
+  padding:22px;
+  border:1px solid #1a1a1a;
+  box-shadow:0 0 25px rgba(124,58,237,0.2);
+}
+h1{
+  margin:0 0 8px 0;
+  font-size:20px;
+}
+p.lead{
+  margin:0 0 18px 0;
+  color:var(--muted);
+  font-size:14px;
+}
+.play-area{
+  display:grid;
+  gap:12px;
+  grid-template-columns:1fr auto;
+  align-items:center;
+  margin-bottom:6px;
+}
+input[type="number"]{
+  width:100%;
+  padding:12px 14px;
+  border-radius:10px;
+  border:1px solid #1a1a1a;
+  background:#0a0a0a;
+  color:#fff;
+  font-size:16px;
+}
+input::placeholder{color:#666}
+.btn{
+  padding:10px 14px;
+  border-radius:10px;
+  border:0;
+  cursor:pointer;
+  font-weight:600;
+  font-size:14px;
+}
+.btn-primary{
+  background:var(--accent);
+  color:white;
+  box-shadow:0 0 12px rgba(124,58,237,0.7);
+}
+.btn-ghost{
+  background:#111;
+  color:var(--muted);
+  border:1px solid #222;
+}
+.stats{
+  display:flex;
+  gap:12px;
+  margin-top:10px;
+  flex-wrap:wrap;
+}
+.stat{
+  background:#111;
+  padding:10px 12px;
+  border-radius:10px;
+  font-size:13px;
+  color:var(--muted);
+}
+.message{
+  margin-top:14px;
+  padding:12px;
+  border-radius:10px;
+  background:#111;
+  border:1px solid #1a1a1a;
+  font-size:15px;
+  min-height:46px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.message .dot{width:10px;height:10px;border-radius:50%}
+.msg-neutral{color:var(--muted)}
+.msg-low{color:var(--accent)}
+.msg-high{color:#fbbf24}
+.msg-success{color:var(--success)}
+.msg-danger{color:var(--danger)}
+.guesses{
+  margin-top:12px;
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.chip{
+  padding:8px 10px;
+  border-radius:999px;
+  background:#111;
+  border:1px solid #222;
+  font-size:13px;
+  color:var(--muted);
+}
+footer.controls{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin-top:16px;
+}
+small.hint{
+  display:block;
+  margin-top:8px;
+  color:var(--muted);
+  font-size:12px;
+}
+@media (max-width:520px){
+  .play-area{grid-template-columns:1fr;}
+  footer.controls{flex-direction:column;align-items:stretch}
+}
+</style>
+</head>
+<body>
+<main class="card">
+<header>
+<h1>Guess the Number (1–100)</h1>
+<p class="lead">You have only 10 guesses. Good luck!</p>
+</header>
+
+<section>
+<div class="play-area">
+<input id="guess" type="number" min="1" max="100" placeholder="Enter number 1–100"/>
+<button id="submitBtn" class="btn btn-primary">Guess</button>
+</div>
+
+<div class="message" id="message">
+<span class="dot" style="background:#333"></span>
+<span id="messageText" class="msg-neutral">Make your first guess!</span>
+</div>
+
+<div class="stats">
+<div class="stat" id="attempts">Attempts: 0 / 10</div>
+<div class="stat" id="best">Best: —</div>
+<div class="stat" id="last">Last guess: —</div>
+</div>
+
+<div class="guesses" id="guesses"></div>
+
+<small class="hint">Press Enter to submit</small>
+
+<footer class="controls">
+<button id="newBtn" class="btn btn-ghost">New Game</button>
+<div style="color:var(--muted);font-size:13px">Range: 1–100</div>
+</footer>
+</section>
+</main>
+
+<script>
+const guessInput=document.getElementById('guess');
+const submitBtn=document.getElementById('submitBtn');
+const newBtn=document.getElementById('newBtn');
+const messageText=document.getElementById('messageText');
+const messageDot=document.querySelector('.message .dot');
+const attemptsEl=document.getElementById('attempts');
+const bestEl=document.getElementById('best');
+const lastEl=document.getElementById('last');
+const guessesEl=document.getElementById('guesses');
+
+let secret=null;
+let attempts=0;
+let guesses=[];
+let best=null;
+
+try{
+  const saved=localStorage.getItem('gtn_best_v2_black');
+  if(saved) best=Number(saved);
+}catch(e){}
+
+if(best) bestEl.textContent='Best: '+best;
+else bestEl.textContent='Best: —';
+
+function newGame(){
+  secret=Math.floor(Math.random()*100)+1;
+  attempts=0;
+  guesses=[];
+  updateUI();
+  message('Make your first guess!','neutral');
+  guessInput.value='';
+  guessInput.disabled=false;
+  submitBtn.disabled=false;
+  guessInput.focus();
+}
+
+function updateUI(){
+  attemptsEl.textContent='Attempts: '+attempts+' / 10';
+  lastEl.textContent='Last guess: '+(guesses.length?guesses[guesses.length-1]:'—');
+  guessesEl.innerHTML='';
+  guesses.forEach(g=>{
+    const chip=document.createElement('span');
+    chip.className='chip';
+    chip.textContent=g;
+    guessesEl.appendChild(chip);
+  });
+  bestEl.textContent=best?'Best: '+best:'Best: —';
+}
+
+function message(text,type){
+  messageText.textContent=text;
+  messageText.className='';
+  messageText.classList.add(
+    type==='low'?'msg-low':
+    type==='high'?'msg-high':
+    type==='success'?'msg-success':
+    type==='danger'?'msg-danger':'msg-neutral'
+  );
+  messageDot.style.background=
+    type==='success'?'var(--success)':
+    type==='danger'?'var(--danger)':
+    type==='low'?'var(--accent)':
+    type==='high'?'#fbbf24':'#333';
+}
+
+function saveBest(){
+  try{
+    if(!best) return;
+    localStorage.setItem('gtn_best_v2_black',String(best));
+  }catch(e){}
+}
+
+function endGame(){
+  guessInput.disabled=true;
+  submitBtn.disabled=true;
+}
+
+function handleGuess(){
+  const raw=guessInput.value.trim();
+  const num=Number(raw);
+  if(!Number.isInteger(num)||num<1||num>100){
+    message('Enter a valid number 1–100.','danger');
+    return;
+  }
+
+  attempts++;
+  guesses.push(num);
+  updateUI();
+
+  if(num===secret){
+    message('Correct! The number was '+secret+'.','success');
+    if(!best||attempts<best){
+      best=attempts;
+      saveBest();
+      message('New Best Score: '+best,'success');
+    }
+    endGame();
+  }else if(attempts>=10){
+    message('Game Over! The number was '+secret+'.','danger');
+    endGame();
+  }else if(num<secret){
+    message('Too low.','low');
+  }else{
+    message('Too high.','high');
+  }
+
+  guessInput.value='';
+  guessInput.focus();
+}
+
+submitBtn.addEventListener('click',handleGuess);
+guessInput.addEventListener('keydown',e=>{if(e.key==='Enter')handleGuess()});
+newBtn.addEventListener('click',newGame);
+
+newGame();
+</script>
+</body>
+</html>
